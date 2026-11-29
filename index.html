@@ -278,7 +278,7 @@ function unitSample(lang,n){ const u=Math.floor(n/10); const pool=UNITW[lang][u]
 function weekStartStr(){ const d=new Date(today()+"T12:00:00-03:00"); const dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow); return d.toISOString().slice(0,10); }
 function countWeek(C){
   const ws=weekStartStr();
-  if(!S.week||S.week.start!==ws) S.week={start:ws,n:0,rewarded:false};
+  if(!S.week||S.week.start!==ws){ S.week={start:ws,n:0,rewarded:false}; S.freezes=Math.min(2,(S.freezes||0)+1); }
   S.week.n++;
   const goal=S.weekGoal||5;
   if(S.week.n>=goal && !S.week.rewarded){ S.xp+=150; S.week.rewarded=true; C.weekBonus=true; }
@@ -313,12 +313,6 @@ function bottomNav(){
 }
 let RANK_P="week", RANK_CACHE={}, PIX=null, PAY_MSG="";
 function setRankP(k){ RANK_P=k; render(); }
-function leagueOf(xp){
-  if(xp>=700) return ["Diamante","💎"];
-  if(xp>=300) return ["Ouro","🥇"];
-  if(xp>=100) return ["Prata","🥈"];
-  return ["Bronze","🥉"];
-}
 function rankingView(){
   const p=RANK_P, data=RANK_CACHE[p];
   if(!data){
@@ -337,15 +331,6 @@ function rankingView(){
     body=mine+list;
   }
   return `<main>${alertBox()}<h2 class="res" style="margin-top:12px">Ranking de XP</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px">${tabs}<button class="tab" onclick="RANK_CACHE={};render()">Atualizar</button></div>${body}<p class="intro" style="font-size:13px">As ligas mudam toda segunda-feira. Quem faz XP suficiente na semana anterior sobe de liga, e quem faz pouco desce.</p></main>`;
-}
-function rankingViewOld(){
-  const p=RANK_P, data=RANK_CACHE[p];
-  if(!data){
-    fetch("/api/ranking?period="+p).then(r=>r.ok?r.json():[]).then(d=>{ RANK_CACHE[p]=d; render(); }).catch(()=>{ RANK_CACHE[p]=[]; render(); });
-  }
-  const tabs=[["week","Semana"],["month","Mês"],["all","Todo período"]].map(([k,l])=>`<button class="tab ${p===k?"on":""}" onclick="setRankP('${k}')">${l}</button>`).join("");
-  const list=!data?"<p class='intro'>Carregando...</p>":data.length?data.map((x,i)=>`<div class="row"><b>${i+1}</b><span style="flex:1">${esc(x.nome)}</span><b>${x.xp} XP</b></div>`).join(""):"<p class='intro'>Ainda não há pontos neste período.</p>";
-  return `<main><h2 class="res" style="margin-top:12px">Ranking</h2><div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px">${tabs}<button class="tab" onclick="RANK_CACHE={};render()">Atualizar</button></div>${list}</main>`;
 }
 function pixView(){
   return `<div style="text-align:center;width:100%"><p class="intro">Escaneie o QR Code no app do seu banco, ou copie o código abaixo:</p><img src="data:image/png;base64,${PIX.img}" alt="QR Code Pix" style="width:220px;max-width:100%"><textarea class="txt" readonly style="font-size:12px;height:90px">${esc(PIX.code)}</textarea><button class="go" style="margin-top:8px" onclick="checkPaid()">Já paguei</button><button onclick="PIX=null;PAY_MSG='';render()" style="margin-top:8px;color:var(--blue);font-weight:800">Cancelar</button></div>`;
@@ -427,7 +412,7 @@ function alertBox(){
 function summaryHTML(){
   ensureRank("week");
   const d=RANK_CACHE.week||{}, me=d.me||{}, lg=me.league||(ME&&ME.league)||"bronze";
-  return `<div class="card" style="text-align:left;margin-top:12px"><b>Esta semana</b><span>${me.xp||0} XP · ${me.pos?me.pos+"º no ranking":"sem pontos ainda"} · Liga ${LG_NAME[lg]} ${LG_ICON[lg]}</span></div>${alertBox()}`;
+  return `<div class="card" style="text-align:left;margin-top:12px"><b>Esta semana</b><span>${me.xp||0} XP · ${me.pos?me.pos+"º no ranking":"sem pontos ainda"} · Liga ${LG_NAME[lg]} ${LG_ICON[lg]} · 🧊 ${S.freezes||0} congelamento(s)</span></div>${alertBox()}`;
 }
 function setTheme(t){ S.theme=t; save(); render(); }
 function applyTheme(){ const t=S.theme; if(t&&t!=="auto") document.documentElement.setAttribute("data-theme",t); else document.documentElement.removeAttribute("data-theme"); }
@@ -539,7 +524,11 @@ const UNITW={
   [["doctor","médico"],["nurse","enfermeiro"],["dentist","dentista"],["lawyer","advogado"],["judge","juiz"],["police officer","policial"],["firefighter","bombeiro"],["soldier","soldado"],["pilot","piloto"],["flight attendant","comissário de bordo"],["engineer","engenheiro"],["architect","arquiteto"],["programmer","programador"],["scientist","cientista"],["accountant","contador"],["banker","banqueiro"],["cook","cozinheiro"],["chef","chef de cozinha"],["farmer","agricultor"],["builder","pedreiro"],["mechanic","mecânico"],["electrician","eletricista"],["plumber","encanador"],["photographer","fotógrafo"],["journalist","jornalista"]],
   [["animal","animal"],["pet","animal de estimação"],["dog","cachorro"],["cat","gato"],["bird","pássaro"],["fish","peixe"],["horse","cavalo"],["cow","vaca"],["pig","porco"],["sheep","ovelha"],["goat","cabra"],["chicken","galinha"],["duck","pato"],["rooster","galo"],["rabbit","coelho"],["mouse","rato"],["hamster","hamster"],["lion","leão"],["tiger","tigre"],["elephant","elefante"],["giraffe","girafa"],["zebra","zebra"],["monkey","macaco"],["bear","urso"],["wolf","lobo"],["fox","raposa"],["deer","veado"],["kangaroo","canguru"],["panda","panda"],["koala","coala"],["camel","camelo"],["snake","cobra"],["lizard","lagarto"],["frog","sapo"],["turtle","tartaruga"],["crocodile","crocodilo"],["shark","tubarão"],["whale","baleia"],["dolphin","golfinho"],["octopus","polvo"],["crab","caranguejo"],["jellyfish","água-viva"],["butterfly","borboleta"],["bee","abelha"],["ant","formiga"],["spider","aranha"],["mosquito","mosquito"],["owl","coruja"],["eagle","águia"],["parrot","papagaio"]],
   [["nature","natureza"],["tree","árvore"],["flower","flor"],["grass","grama"],["leaf","folha"],["root","raiz"],["forest","floresta"],["mountain","montanha"],["hill","colina"],["valley","vale"],["river","rio"],["stream","riacho"],["pond","lagoa"],["waterfall","cachoeira"],["ocean","oceano"],["sea","mar"],["wave","onda"],["sand","areia"],["rock","pedra"],["soil","terra"],["mud","lama"],["cliff","penhasco"],["canyon","cânion"],["sky","céu"],["cloud","nuvem"],["star","estrela"],["planet","planeta"],["moon","lua"],["sun","sol"],["earth","terra"],["universe","universo"],["galaxy","galáxia"],["meadow","prado"],["jungle","selva"],["swamp","pântano"],["bush","arbusto"],["bamboo","bambu"],["cactus","cacto"],["palm tree","palmeira"],["pine tree","pinheiro"],["branch","galho"],["trunk","tronco"],["moss","musgo"],["mushroom","cogumelo"],["volcano","vulcão"],["lava","lava"],["glacier","geleira"],["reef","recife"],["lagoon","laguna"],["island","ilha"]],
-  [["trip","viagem"],["travel","viajar"],["journey","jornada"],["tour","passeio"],["guide","guia"],["passport","passaporte"],["visa","visto"],["suitcase","mala"],["souvenir","lembrança"],["camera","câmera"],["hotel reservation","reserva de hotel"],["check-in","check-in"],["check-out","check-out"],["room key","chave do quarto"],["abroad","no exterior"],["currency","moeda estrangeira"],["sightseeing","passeio turístico"],["beach trip","viagem à praia"],["reservation","reserva"],["flight","voo"],["seat","assento"],["boarding pass","cartão de embarque"],["gate","portão de embarque"],["baggage claim","retirada de bagagem"],["airline","companhia aérea"]]
+  [["trip","viagem"],["travel","viajar"],["journey","jornada"],["tour","passeio"],["guide","guia"],["passport","passaporte"],["visa","visto"],["suitcase","mala"],["souvenir","lembrança"],["camera","câmera"],["hotel reservation","reserva de hotel"],["check-in","check-in"],["check-out","check-out"],["room key","chave do quarto"],["abroad","no exterior"],["currency","moeda estrangeira"],["sightseeing","passeio turístico"],["beach trip","viagem à praia"],["reservation","reserva"],["flight","voo"],["seat","assento"],["boarding pass","cartão de embarque"],["gate","portão de embarque"],["baggage claim","retirada de bagagem"],["airline","companhia aérea"]],
+  [["hotel","hotel"],["single room","quarto individual"],["double room","quarto duplo"],["suite","suíte"],["reception","recepção"],["receptionist","recepcionista"],["pool","piscina"],["breakfast included","café da manhã incluso"],["elevator","elevador"],["lobby","saguão"],["bellboy","carregador de malas"],["housekeeping","arrumação"],["minibar","frigobar"],["air conditioning","ar-condicionado"],["wi-fi","wi-fi"],["noise","barulho"],["view","vista"],["room service","serviço de quarto"],["wake-up call","ligação para acordar"],["checkout time","horário de saída"],["vacancy","vaga"],["key card","cartão da chave"],["guest","hóspede"],["reservation","reserva"],["towel","toalha"]],
+  [["restaurant","restaurante"],["menu","cardápio"],["waiter","garçom"],["waitress","garçonete"],["chef","chef"],["kitchen","cozinha"],["bill","conta"],["tip","gorjeta"],["appetizer","entrada"],["main course","prato principal"],["dessert","sobremesa"],["drink list","lista de bebidas"],["soup of the day","sopa do dia"],["special","prato especial"],["vegetarian","vegetariano"],["vegan","vegano"],["gluten-free","sem glúten"],["spicy","picante"],["mild","suave"],["well done","bem passado"],["medium rare","ao ponto"],["rare","mal passado"],["table for two","mesa para dois"],["waiting list","fila de espera"],["pay the bill","pagar a conta"],["order","pedir"],["fork","garfo"],["knife","faca"],["spoon","colher"],["plate","prato"],["glass","copo"],["napkin","guardanapo"],["tablecloth","toalha de mesa"],["salt","sal"],["pepper","pimenta"],["sauce","molho"],["bread basket","cesta de pão"],["water","água"],["ice","gelo"],["hot","quente"],["cold","frio"],["delicious","delicioso"],["bitter","amargo"],["sweet","doce"],["sour","azedo"],["salty","salgado"],["boiled","cozido"],["grilled","grelhado"],["fried","frito"],["raw","cru"]],
+  [["sport","esporte"],["soccer","futebol"],["football","futebol americano"],["basketball","basquete"],["volleyball","vôlei"],["tennis","tênis"],["swimming","natação"],["running","corrida"],["cycling","ciclismo"],["surfing","surfe"],["skiing","esqui"],["boxing","boxe"],["martial arts","artes marciais"],["judo","judô"],["karate","caratê"],["gymnastics","ginástica"],["golf","golfe"],["baseball","beisebol"],["hockey","hóquei"],["rugby","rúgbi"],["athlete","atleta"],["coach","treinador"],["referee","árbitro"],["team","time"],["player","jogador"],["fan","torcedor"],["stadium","estádio"],["goal","gol"],["point","ponto"],["score","placar"],["win","vencer"],["lose","perder"],["draw","empate"],["match","partida"],["championship","campeonato"],["training","treino"],["workout","exercício"],["marathon","maratona"],["medal","medalha"],["trophy","troféu"],["ball","bola"],["net","rede"],["racket","raquete"],["jersey","camisa de time"],["fitness","condicionamento"],["stretching","alongamento"],["warm-up","aquecimento"],["gym","academia"],["helmet","capacete"],["race","corrida"]],
+  [["hobby","passatempo"],["reading","leitura"],["photography","fotografia"],["cooking","culinária"],["gardening","jardinagem"],["hiking","trilha"],["fishing","pesca"],["board game","jogo de tabuleiro"],["video games","videogame"],["chess","xadrez"],["puzzle","quebra-cabeça"],["knitting","tricô"],["sewing","costura"],["collecting","colecionar"],["dancing","dançar"],["singing","cantar"],["playing guitar","tocar violão"],["piano","piano"],["painting","pintura"],["drawing","desenho"],["writing","escrita"],["blogging","blog"],["movies","filmes"],["traveling","viajar"],["camping","acampamento"]]
  ],
  es:[
   [["hola","olá"],["buenos días","bom dia"],["buenas tardes","boa tarde"],["buenas noches","boa noite"],["adiós","tchau"],["hasta luego","até logo"],["hasta mañana","até amanhã"],["hasta pronto","até já"],["cómo estás","como você está"],["estoy bien","estou bem"],["gracias","obrigado"],["muchas gracias","muito obrigado"],["por favor","por favor"],["perdón","desculpe"],["disculpe","com licença"],["sí","sim"],["no","não"],["quizás","talvez"],["vale","tudo bem"],["bienvenido","bem-vindo"],["nos vemos","a gente se vê"],["encantado","prazer em conhecer"],["que tenga un buen día","tenha um bom dia"],["felicidades","parabéns"],["ayuda","ajuda"],["correcto","certo"],["incorrecto","errado"],["otra vez","de novo"],["más tarde","mais tarde"],["pronto","em breve"],["muy bien","muito bem"],["claro","claro"],["entiendo","eu entendo"],["no sé","não sei"],["espere","espere"],["pase","entre"],["cuídate","cuide-se"],["buena suerte","boa sorte"],["salud","saúde"],["disfruta","aproveite"],["hace mucho","faz tempo"],["señor","senhor"],["señora","senhora"],["mi amigo","meu amigo"],["querido","querido"],["hasta siempre","até sempre"],["buen trabajo","bom trabalho"],["mucho gusto","muito prazer"],["qué tal","tudo bem"],["hasta ya","até já"]],
@@ -571,7 +560,11 @@ const UNITW={
   [["médico","médico"],["enfermero","enfermeiro"],["dentista","dentista"],["abogado","advogado"],["juez","juiz"],["policía","policial"],["bombero","bombeiro"],["soldado","soldado"],["piloto","piloto"],["azafata","comissário de bordo"],["ingeniero","engenheiro"],["arquitecto","arquiteto"],["programador","programador"],["científico","cientista"],["contador","contador"],["banquero","banqueiro"],["cocinero","cozinheiro"],["chef","chef de cozinha"],["granjero","agricultor"],["albañil","pedreiro"],["mecánico","mecânico"],["electricista","eletricista"],["fontanero","encanador"],["fotógrafo","fotógrafo"],["periodista","jornalista"]],
   [["animal","animal"],["mascota","animal de estimação"],["perro","cachorro"],["gato","gato"],["pájaro","pássaro"],["pez","peixe"],["caballo","cavalo"],["vaca","vaca"],["cerdo","porco"],["oveja","ovelha"],["cabra","cabra"],["gallina","galinha"],["pato","pato"],["gallo","galo"],["conejo","coelho"],["ratón","rato"],["hámster","hamster"],["león","leão"],["tigre","tigre"],["elefante","elefante"],["jirafa","girafa"],["cebra","zebra"],["mono","macaco"],["oso","urso"],["lobo","lobo"],["zorro","raposa"],["ciervo","veado"],["canguro","canguru"],["panda","panda"],["koala","coala"],["camello","camelo"],["serpiente","cobra"],["lagarto","lagarto"],["rana","sapo"],["tortuga","tartaruga"],["cocodrilo","crocodilo"],["tiburón","tubarão"],["ballena","baleia"],["delfín","golfinho"],["pulpo","polvo"],["cangrejo","caranguejo"],["medusa","água-viva"],["mariposa","borboleta"],["abeja","abelha"],["hormiga","formiga"],["araña","aranha"],["mosquito","mosquito"],["búho","coruja"],["águila","águia"],["loro","papagaio"]],
   [["naturaleza","natureza"],["árbol","árvore"],["flor","flor"],["hierba","grama"],["hoja","folha"],["raíz","raiz"],["bosque","floresta"],["montaña","montanha"],["colina","colina"],["valle","vale"],["río","rio"],["arroyo","riacho"],["estanque","lagoa"],["cascada","cachoeira"],["océano","oceano"],["mar","mar"],["ola","onda"],["arena","areia"],["roca","pedra"],["piedra","pedra"],["tierra","terra"],["barro","lama"],["acantilado","penhasco"],["cañón","cânion"],["cielo","céu"],["nube","nuvem"],["estrella","estrela"],["planeta","planeta"],["luna","lua"],["sol","sol"],["universo","universo"],["galaxia","galáxia"],["prado","prado"],["selva","selva"],["pantano","pântano"],["arbusto","arbusto"],["bambú","bambu"],["cactus","cacto"],["palmera","palmeira"],["pino","pinheiro"],["semilla","semente"],["rama","galho"],["tronco","tronco"],["musgo","musgo"],["hongo","cogumelo"],["volcán","vulcão"],["lava","lava"],["glaciar","geleira"],["arrecife","recife"],["laguna","laguna"]],
-  [["viaje","viagem"],["viajar","viajar"],["excursión","excursão"],["recorrido","passeio"],["guía","guia"],["pasaporte","passaporte"],["visado","visto"],["maleta","mala"],["recuerdo","lembrança"],["cámara","câmera"],["reserva de hotel","reserva de hotel"],["registro de entrada","check-in"],["registro de salida","check-out"],["llave de la habitación","chave do quarto"],["extranjero","no exterior"],["moneda extranjera","moeda estrangeira"],["turismo","turismo"],["reserva","reserva"],["vuelo","voo"],["asiento","assento"],["tarjeta de embarque","cartão de embarque"],["puerta de embarque","portão de embarque"],["recogida de equipaje","retirada de bagagem"],["aerolínea","companhia aérea"],["playa","praia"]]
+  [["viaje","viagem"],["viajar","viajar"],["excursión","excursão"],["recorrido","passeio"],["guía","guia"],["pasaporte","passaporte"],["visado","visto"],["maleta","mala"],["recuerdo","lembrança"],["cámara","câmera"],["reserva de hotel","reserva de hotel"],["registro de entrada","check-in"],["registro de salida","check-out"],["llave de la habitación","chave do quarto"],["extranjero","no exterior"],["moneda extranjera","moeda estrangeira"],["turismo","turismo"],["reserva","reserva"],["vuelo","voo"],["asiento","assento"],["tarjeta de embarque","cartão de embarque"],["puerta de embarque","portão de embarque"],["recogida de equipaje","retirada de bagagem"],["aerolínea","companhia aérea"],["playa","praia"]],
+  [["hotel","hotel"],["habitación individual","quarto individual"],["habitación doble","quarto duplo"],["suite","suíte"],["recepción","recepção"],["recepcionista","recepcionista"],["piscina","piscina"],["desayuno incluido","café da manhã incluso"],["ascensor","elevador"],["vestíbulo","saguão"],["botones","carregador de malas"],["limpieza","arrumação"],["minibar","frigobar"],["aire acondicionado","ar-condicionado"],["wifi","wi-fi"],["ruido","barulho"],["vista","vista"],["servicio de habitaciones","serviço de quarto"],["llamada para despertar","ligação para acordar"],["hora de salida","horário de saída"],["vacante","vaga"],["tarjeta de llave","cartão da chave"],["huésped","hóspede"],["reserva","reserva"],["toalla","toalha"]],
+  [["restaurante","restaurante"],["carta","cardápio"],["camarero","garçom"],["camarera","garçonete"],["chef","chef"],["cocina","cozinha"],["cuenta","conta"],["propina","gorjeta"],["entrante","entrada"],["plato principal","prato principal"],["postre","sobremesa"],["lista de bebidas","lista de bebidas"],["sopa del día","sopa do dia"],["especial","prato especial"],["vegetariano","vegetariano"],["vegano","vegano"],["sin gluten","sem glúten"],["picante","picante"],["suave","suave"],["bien cocido","bem passado"],["al punto","ao ponto"],["poco hecho","mal passado"],["mesa para dos","mesa para dois"],["lista de espera","fila de espera"],["pagar la cuenta","pagar a conta"],["pedir","pedir"],["tenedor","garfo"],["cuchillo","faca"],["cuchara","colher"],["plato","prato"],["vaso","copo"],["servilleta","guardanapo"],["mantel","toalha de mesa"],["sal","sal"],["pimienta","pimenta"],["salsa","molho"],["cesta de pan","cesta de pão"],["agua","água"],["hielo","gelo"],["caliente","quente"],["frío","frio"],["delicioso","delicioso"],["amargo","amargo"],["dulce","doce"],["agrio","azedo"],["salado","salgado"],["hervido","cozido"],["a la parrilla","grelhado"],["frito","frito"],["crudo","cru"]],
+  [["deporte","esporte"],["fútbol","futebol"],["fútbol americano","futebol americano"],["baloncesto","basquete"],["voleibol","vôlei"],["tenis","tênis"],["natación","natação"],["correr","corrida"],["ciclismo","ciclismo"],["surf","surfe"],["esquí","esqui"],["boxeo","boxe"],["artes marciales","artes marciais"],["judo","judô"],["kárate","caratê"],["gimnasia","ginástica"],["golf","golfe"],["béisbol","beisebol"],["hockey","hóquei"],["rugby","rúgbi"],["atleta","atleta"],["entrenador","treinador"],["árbitro","árbitro"],["equipo","time"],["jugador","jogador"],["hincha","torcedor"],["estadio","estádio"],["gol","gol"],["punto","ponto"],["marcador","placar"],["ganar","vencer"],["perder","perder"],["empate","empate"],["partido","partida"],["campeonato","campeonato"],["entrenamiento","treino"],["ejercicio","exercício"],["maratón","maratona"],["medalla","medalha"],["trofeo","troféu"],["pelota","bola"],["red","rede"],["raqueta","raquete"],["camiseta del equipo","camisa de time"],["forma física","condicionamento"],["estiramiento","alongamento"],["calentamiento","aquecimento"],["gimnasio","academia"],["casco","capacete"],["carrera","corrida"]],
+  [["pasatiempo","passatempo"],["lectura","leitura"],["fotografía","fotografia"],["cocina","culinária"],["jardinería","jardinagem"],["senderismo","trilha"],["pesca","pesca"],["juego de mesa","jogo de tabuleiro"],["videojuegos","videogame"],["ajedrez","xadrez"],["rompecabezas","quebra-cabeça"],["tejer","tricotar"],["coser","costurar"],["coleccionar","colecionar"],["bailar","dançar"],["cantar","cantar"],["tocar la guitarra","tocar violão"],["piano","piano"],["pintar","pintar"],["dibujar","desenhar"],["escribir","escrever"],["blog","blog"],["películas","filmes"],["viajar","viajar"],["acampar","acampar"]]
  ]
 };
 function gcd(a,b){ return b?gcd(b,a%b):a; }
@@ -662,7 +655,12 @@ function finish(){
   S.xp+=20; { const td=today(); S.dayCount=S.dayCount||{}; S.dayCount[td]=(S.dayCount[td]||0)+1; }
   if(C.kind==="lesson") countWeek(C);
   const t=today(), y=dayStr(1);
-  if(S.last!==t){ S.streak = S.last===y ? S.streak+1 : 1; S.last=t; }
+  if(S.last!==t){
+    if(S.last===y) S.streak=S.streak+1;
+    else if(S.last===dayStr(2) && (S.freezes||0)>0){ S.freezes--; S.streak=S.streak+1; C.freezeUsed=true; }
+    else S.streak=1;
+    S.last=t;
+  }
   if([7,30,100].includes(S.streak) && S.rewardStreak!==S.streak){ S.xp+=100; S.rewardStreak=S.streak; C.bonus=true; }
   C.end=true; save(); render();
 }
@@ -707,7 +705,7 @@ function endView(){
   const C=CUR, t=C.ok+C.lost, acc=t?Math.round(C.ok/t*100):0;
   return `<div id="lesson" class="center"><div class="big">🏆</div><h2 class="res">${C.kind==="lesson"?"Lição concluída!":"Prática concluída!"}</h2>
     <p style="color:var(--mut);font-weight:700">Acertos: ${C.ok}/${t} (${acc}%)</p>${S.hearts<=0?'<p style="color:var(--badt);font-weight:800">Sem corações por hoje. A próxima lição abre quando você voltar amanhã.</p>':""}
-    <p style="font-weight:900;color:#d89a00">+${C.ok*10+20} XP</p>${C.bonus?'<p style="font-weight:900;color:#2fb86e">Bônus de sequência: +100 XP!</p>':""}${C.weekBonus?'<p style="font-weight:900;color:#2fb86e">Meta da semana cumprida: +150 XP!</p>':""}
+    <p style="font-weight:900;color:#d89a00">+${C.ok*10+20} XP</p>${C.bonus?'<p style="font-weight:900;color:#2fb86e">Bônus de sequência: +100 XP!</p>':""}${C.weekBonus?'<p style="font-weight:900;color:#2fb86e">Meta da semana cumprida: +150 XP!</p>':""}${C.freezeUsed?'<p style="font-weight:900;color:#2fb86e">Congelamento usado: sua sequência foi mantida!</p>':""}
     <button class="go" style="margin-top:24px" onclick="quit()">Continuar</button>${C.kind==="lesson"?`<button class="tab" style="display:block;width:100%;max-width:520px;margin:12px auto 0;text-align:center" onclick="nextLesson()">Próxima lição</button>`:""}</div>`;
 }
 
@@ -763,28 +761,6 @@ function storyView(){
   return `<div id="lesson"><div class="top"><button class="x" aria-label="Sair" onclick="ST=null;render()">✕</button><button class="x" aria-label="Ouvir história" onclick="sayStory()">🔊</button><div class="bar"><i style="width:${pct}%"></i></div></div>${body}<div class="foot ${ST.fb==="ok"?"ok":ST.fb==="bad"?"bad":""}">${fb}<button class="go" ${!ST.fb&&ST.sel===null?"disabled":""} onclick="stAct()">${ST.fb?"Continuar":"Verificar"}</button></div></div>`;
 }
 
-function chatView(){
-  if(CH.lang!==S.lang) CH={lang:S.lang, msgs:[], busy:false};
-  const n=BANKS[S.lang].name.toLowerCase();
-  const bubs=CH.msgs.map(m=>`<div class="bub ${m.role}">${esc(m.content)}</div>`).join("");
-  return `<main><p class="intro">Converse em ${n}. A IA corrige seus erros e ensina palavras novas.</p><div class="chat">${bubs||`<div class="bub assistant">Olá! Escreva algo em ${n} para começar.</div>`}${CH.busy?`<div class="bub assistant">…</div>`:""}</div><div class="cbar"><input id="msg" class="txt" autocomplete="off" placeholder="Escreva em ${n}" ${CH.busy?"disabled":""} onkeydown="if(event.key==='Enter')chatSend()"><button class="go" style="width:auto;padding:14px 18px" ${CH.busy?"disabled":""} onclick="chatSend()">Enviar</button></div></main>`;
-}
-async function chatSend(){
-  const inp=document.getElementById("msg"), t=inp?inp.value.trim():"";
-  if(!t||CH.busy) return;
-  CH.msgs.push({role:"user", content:t}); CH.busy=true; render();
-  const n=BANKS[CH.lang].name.toLowerCase();
-  const sys=`Você é um professor de ${n} para um falante de português. Converse em ${n} com frases simples. Depois de cada mensagem do aluno, responda assim: primeiro uma resposta curta em ${n}; depois "Correção:" com o erro corrigido e uma explicação curta em português (ou "Correção: nenhuma"); depois "Palavra nova:" com 1 ou 2 palavras úteis e a tradução. Seja breve.`;
-  let reply;
-  try{
-    const sample = window.claude ? await window.claude.use("sample") : null;
-    if(!sample) throw 0;
-    const msgs=CH.msgs.map((m,i)=> i===0 ? {role:m.role, content:sys+"\n\nAluno: "+m.content} : m);
-    const r=await sample(msgs,{modelTier:"quick", cache:false});
-    reply=r.text;
-  }catch(e){ reply="Não consegui responder agora. Tente de novo."; }
-  CH.msgs.push({role:"assistant", content:reply}); CH.busy=false; render();
-}
 
 function shell(){
   const m=S.mode||"path";
@@ -833,7 +809,7 @@ async function authSubmit(mode){
     const d=await r.json().catch(()=>({}));
     if(!r.ok){ err.textContent=d.error||"Não foi possível entrar."; return; }
     if(d.verify){ AUTH_MSG="Enviamos um e-mail de confirmação. Confirme seu e-mail para entrar."; render(); return; }
-    await loadMe(); render();
+    const okMe=await loadMe(); if(!okMe){ AUTH_MSG="Entrou, mas não consegui abrir sua conta. Tente de novo em alguns segundos."; } render();
   }catch(e){ err.textContent="Sem conexão com o servidor. Tente de novo."; }
 }
 async function logout(){
@@ -922,7 +898,6 @@ function render(){ refillHearts(); applyTheme();
   }
   const m=S.mode||"path";
   const body = !S.welcomed ? welcomeView() : (S.goal===undefined||S.lvEs===undefined) ? onboardView() : m==="stories" ? `<main><p class="intro">Complete as frases com a palavra certa.</p>${storiesView()}</main>`
-             : m==="chat" ? chatView()
              : m==="admin" ? adminView() : m==="ranking" ? rankingView() : m==="profile" ? profileView() : m==="dict" ? dictView()
              : `<main>${path()}</main>`;
   app.innerHTML = shell() + body + (S.welcomed&&S.goal!==undefined&&S.lvEs!==undefined ? bottomNav() : "");
