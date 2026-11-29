@@ -186,6 +186,8 @@ export async function onRequest({ request, env, waitUntil }) {
       const row = await env.DB.prepare("SELECT user_id FROM tokens WHERE token = ? AND kind = 'verify' AND expires > ?").bind(tk, Date.now()).first();
       if (!row) return new Response("Link inválido ou expirado. Crie a conta de novo.", { status: 400 });
       await env.DB.prepare("UPDATE users SET verified = 1 WHERE id = ?").bind(row.user_id).run();
+      const wu = await env.DB.prepare("SELECT name, email FROM users WHERE id = ?").bind(row.user_id).first();
+      if (wu) waitUntil(sendMail(env, wu.email, wu.name, `Bem-vindo ao ${env.APP_NAME}, ${wu.name}!`, `Olá, ${wu.name}! Sua conta no ${env.APP_NAME} foi confirmada. Bons estudos!`));
       await env.DB.prepare("DELETE FROM tokens WHERE token = ?").bind(tk).run();
       return new Response(null, { status: 302, headers: { Location: `${env.APP_URL}/?verificado=1` } });
     }
@@ -389,4 +391,4 @@ export async function onRequest({ request, env, waitUntil }) {
     console.error(e);
     return json({ error: "Erro interno: " + (e && e.message ? e.message : String(e)) }, 500);
   }
-                    }
+        }
