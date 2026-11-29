@@ -142,20 +142,6 @@ const nextLesson = (p, l) => {
 };
 
 // ---- E-mail de boas-vindas (Brevo, plano gratuito) ----
-async function welcome(env, to, name) {
-  if (!env.BREVO_API_KEY) return;
-  const r = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": env.BREVO_API_KEY, "Content-Type": "application/json", accept: "application/json" },
-    body: JSON.stringify({
-      sender: { name: env.APP_NAME, email: env.SENDER_EMAIL },
-      to: [{ email: to, name }],
-      subject: `Bem-vindo ao ${env.APP_NAME}, ${name}!`,
-      textContent: `Olá, ${name}! Sua conta no ${env.APP_NAME} foi criada. Bons estudos!`,
-    }),
-  });
-  if (!r.ok) console.error("Brevo:", r.status, await r.text());
-}
 
 // ---- Rotas ----
 export async function onRequest({ request, env, waitUntil }) {
@@ -403,4 +389,4 @@ export async function onRequest({ request, env, waitUntil }) {
     console.error(e);
     return json({ error: "Erro interno: " + (e && e.message ? e.message : String(e)) }, 500);
   }
-    }
+                    }
